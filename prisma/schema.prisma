@@ -1,0 +1,105 @@
+// Prisma schema — PostgreSQL hosted on Neon
+// run: npx prisma db push  (after setting DATABASE_URL in .env)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL") // Neon: required for migrations behind pgbouncer
+}
+
+enum InterviewType {
+  BEHAVIORAL
+  TECHNICAL
+  SYSTEM_DESIGN
+  HR_CULTURE_FIT
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+}
+
+enum Speaker {
+  AI
+  CANDIDATE
+}
+
+// The "decision" an AI turn represents — this is the audit trail for the
+// interaction loop. Every AI turn records WHY it said what it said.
+enum TurnDecision {
+  OPENING
+  NEW_QUESTION
+  FOLLOW_UP
+  PROBE
+  ACKNOWLEDGE_AND_ADVANCE
+  CLARIFY
+  CLOSING
+}
+
+model User {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  passwordHash    String
+  name            String
+  jobRole         String
+  experienceLevel String   // e.g. "Entry", "Mid", "Senior", "Staff+"
+  resumeText      String?  @db.Text // raw extracted text, used as interviewer context — not parsed/scored
+  createdAt       DateTime @default(now())
+
+  sessions InterviewSession[]
+}
+
+model InterviewSession {
+  id        String        @id @default(uuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id])
+  type      InterviewType
+  status    SessionStatus @default(ACTIVE)
+
+  coverageState Json?
+  tailoredTopics Json?   // ADD THIS LINE
+
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  turns    Turn[]
+  feedback FeedbackReport?
+}
+model Turn {
+  id        String           @id @default(uuid())
+  sessionId String
+  session   InterviewSession @relation(fields: [sessionId], references: [id])
+
+  speaker  Speaker
+  content  String        @db.Text
+  decision TurnDecision? // null for candidate turns
+
+  // Optional pointer to stored audio if you persist recordings/TTS clips
+  audioUrl String?
+
+  createdAt DateTime @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+model FeedbackReport {
+  id        String           @id @default(uuid())
+  sessionId String           @unique
+  session   InterviewSession @relation(fields: [sessionId], references: [id])
+
+  overallScore     Int // 1-10
+  communicationScore Int
+  structureScore    Int // STAR adherence / clarity of reasoning depending on type
+  depthScore        Int // technical depth / tradeoff reasoning depending on type
+
+  strengths   Json // string[]
+  weaknesses  Json // string[]
+  perQuestion Json // [{question, answerSummary, assessment}]
+  summary     String @db.Text
+
+  createdAt DateTime @default(now())
+}

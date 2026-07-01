@@ -1,0 +1,9 @@
+{
+  "/dashboard/page": "app/dashboard/page.js",
+  "/login/page": "app/login/page.js",
+  "/interview/[sessionId]/page": "app/interview/[sessionId]/page.js",
+  "/api/resume/route": "app/api/resume/route.js",
+  "/api/interview/sessions/route": "app/api/interview/sessions/route.js",
+  "/signup/page": "app/signup/page.js",
+  "/page": "app/page.js"
+}
